@@ -1,0 +1,16 @@
+{% extends 'base.html' %}{% block title %}سجل التنبؤات{% endblock %}
+{% block content %}
+<h1>سجل تنبؤاتي</h1>
+<p class="muted">مقارنة تنبؤاتك السابقة بالسعر الفعلي لذلك اليوم عند توفره</p>
+{% include '_disclaimer.html' %}
+<div class="card">
+<table><tr><th>تاريخ الطلب</th><th>النموذج</th><th>يوم الأساس</th><th>اليوم المستهدف</th><th>المتوقع</th><th>الفعلي</th><th>نسبة الخطأ</th></tr>
+{% for r in rows %}<tr><td>{{ r.created_at[:10] }}</td><td>{{ r.display_name }}</td><td>{{ r.base_date }}</td><td>{{ r.target_date }}</td>
+<td>${{ '{:,.2f}'.format(r.predicted_usd) }}</td>
+{% if r.actual %}{% set e = (r.predicted_usd - r.actual)|abs / r.actual * 100 %}
+<td>${{ '{:,.2f}'.format(r.actual) }}</td><td class="{{ 'up' if e < 2 else 'down' }}">{{ '%.2f'|format(e) }}%</td>
+{% elif r.target_date <= last_date %}<td class="muted">لا تداول (عطلة)</td><td>—</td>
+{% else %}<td class="muted">بانتظار البيانات</td><td>—</td>{% endif %}</tr>
+{% else %}<tr><td colspan="7" class="muted">لا توجد تنبؤات بعد.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

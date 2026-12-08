@@ -1,0 +1,14 @@
+{% extends 'base.html' %}{% block title %}تسجيل الدخول{% endblock %}
+{% block auth %}
+<div class="auth-card">
+  <div class="brand dark"><span class="logo">Au</span> جولد كاست</div>
+  <h1>تسجيل الدخول</h1>
+  <p class="muted">نظام تعليمي للتنبؤ بأسعار الذهب اليومية</p>
+  <form method="post">
+    <label>البريد الإلكتروني</label><input type="email" name="email" required>
+    <label>كلمة المرور</label><input type="password" name="password" required>
+    <button class="btn full">تسجيل الدخول</button>
+  </form>
+  <p class="center">ليس لديك حساب؟ <a href="{{ url_for('register') }}">إنشاء حساب جديد</a></p>
+</div>
+{% endblock %}

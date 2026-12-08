@@ -1,0 +1,15 @@
+# نشر GoldCast على Render.com (الخطة المجانية)
+services:
+  - type: web
+    name: goldcast
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: GOLDCAST_SECRET
+        generateValue: true
+      - key: GOLDAPI_KEY
+        sync: false   # ضع مفتاح GoldAPI.io من لوحة Render (Environment)

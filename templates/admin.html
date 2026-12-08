@@ -1,0 +1,30 @@
+{% extends 'base.html' %}{% block title %}لوحة الإدارة{% endblock %}
+{% block content %}
+<h1>لوحة الإدارة</h1>
+<p class="muted">إدارة البيانات والنماذج والمستخدمين</p>
+<div class="cards4">
+  <div class="card stat"><div class="label">المستخدمون</div><div class="value">{{ counts.users }}</div></div>
+  <div class="card stat"><div class="label">سجلات الأسعار</div><div class="value">{{ counts.gold_prices }}</div></div>
+  <div class="card stat"><div class="label">النماذج</div><div class="value">{{ counts.models }}</div></div>
+  <div class="card stat"><div class="label">التنبؤات</div><div class="value">{{ counts.predictions }}</div></div>
+</div>
+<div class="grid3">
+  <div class="card"><h2>إضافة / تعديل سعر يومي</h2>
+    <form method="post"><input type="hidden" name="action" value="price">
+      <label>يوم التداول</label><input type="date" name="date" required>
+      <label>السعر اليومي (دولار/أونصة)</label><input type="number" step="0.01" min="0.01" name="price_usd" required>
+      <button class="btn">حفظ السعر</button></form></div>
+  <div class="card"><h2>استيراد ملف CSV</h2>
+    <form method="post" enctype="multipart/form-data"><input type="hidden" name="action" value="import">
+      <label>ملف بعمودين: date (YYYY-MM-DD), price_usd_oz</label><input type="file" name="csv_file" accept=".csv" required>
+      <button class="btn">استيراد</button></form></div>
+  <div class="card"><h2>النماذج</h2>
+    <table><tr><th>النموذج</th><th>MAPE</th><th>حتى</th></tr>
+    {% for m in models %}<tr class="{{ 'baseline' if m.is_baseline }}"><td>{{ m.display_name }}</td><td>{{ '%.3f'|format(m.mape) }}%</td><td>{{ m.train_until }}</td></tr>{% endfor %}</table>
+    <form method="post"><input type="hidden" name="action" value="retrain"><button class="btn">إعادة التدريب</button></form></div>
+</div>
+<div class="card"><h2>المستخدمون</h2>
+<table><tr><th>#</th><th>الاسم</th><th>البريد</th><th>الصلاحية</th><th>عدد التنبؤات</th><th>تاريخ التسجيل</th></tr>
+{% for u in users %}<tr><td>{{ u.user_id }}</td><td>{{ u.full_name }}</td><td>{{ u.email }}</td><td><span class="badge">{{ 'مدير' if u.role=='admin' else 'مستخدم' }}</span></td><td>{{ u.n }}</td><td>{{ u.created_at[:10] }}</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

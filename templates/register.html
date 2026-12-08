@@ -1,0 +1,14 @@
+{% extends 'base.html' %}{% block title %}إنشاء حساب{% endblock %}
+{% block auth %}
+<div class="auth-card">
+  <div class="brand dark"><span class="logo">Au</span> جولد كاست</div>
+  <h1>إنشاء حساب</h1>
+  <form method="post">
+    <label>الاسم الكامل</label><input name="full_name" required>
+    <label>البريد الإلكتروني</label><input type="email" name="email" required>
+    <label>كلمة المرور (6 أحرف على الأقل)</label><input type="password" name="password" minlength="6" required>
+    <button class="btn full">إنشاء الحساب</button>
+  </form>
+  <p class="center">لديك حساب؟ <a href="{{ url_for('login') }}">تسجيل الدخول</a></p>
+</div>
+{% endblock %}

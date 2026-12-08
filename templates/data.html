@@ -1,0 +1,27 @@
+{% extends 'base.html' %}{% block title %}بيانات الأسعار{% endblock %}
+{% block content %}
+<h1>بيانات الأسعار اليومية</h1>
+<p class="muted">السعر اليومي للذهب بالدولار للأونصة، لأيام التداول فقط (لا أسعار للسبت والأحد والعطل) — قبل 2015 تثبيت LBMA، ومن 2015 إغلاق Metals.dev</p>
+<form class="years" method="get">
+  <select name="year" onchange="this.form.month.value='';this.form.submit()" style="width:auto">
+    {% for y in years %}<option value="{{ y }}" {{ 'selected' if y==year }}>{{ y }}</option>{% endfor %}
+  </select>
+  <select name="month" onchange="this.form.submit()" style="width:auto">
+    <option value="" {{ 'selected' if not month }}>السنة كاملة</option>
+    {% for mm in months %}<option value="{{ mm }}" {{ 'selected' if mm==month }}>{{ months_ar[mm|int - 1] }}</option>{% endfor %}
+  </select>
+  <noscript><button class="btn small-btn">عرض</button></noscript>
+  <a class="btn small-btn" href="{{ url_for('export_csv') }}">تصدير CSV</a>
+</form>
+{% if stats %}
+<div class="cards4">
+  <div class="card stat"><div class="label">أدنى سعر — {{ period }}</div><div class="value">${{ '{:,.2f}'.format(stats.min) }}</div></div>
+  <div class="card stat"><div class="label">أعلى سعر — {{ period }}</div><div class="value">${{ '{:,.2f}'.format(stats.max) }}</div></div>
+  <div class="card stat"><div class="label">المتوسط — {{ period }}</div><div class="value">${{ '{:,.2f}'.format(stats.avg) }}</div></div>
+  <div class="card stat"><div class="label">أيام التداول</div><div class="value">{{ stats.n }}</div></div>
+</div>{% endif %}
+<div class="card">
+<table><tr><th>التاريخ</th><th>دولار / أونصة</th><th>ريال / جرام 24</th><th>المصدر</th><th>أضافه</th></tr>
+{% for r in rows %}<tr><td>{{ r.price_date }}</td><td>${{ '{:,.2f}'.format(r.price_usd_oz) }}</td><td>{{ '{:,.2f}'.format(r.price_sar_gram) }}</td><td>{{ r.source }}</td><td>{{ r.added_by_name or '—' }}</td></tr>{% endfor %}
+</table></div>
+{% endblock %}
