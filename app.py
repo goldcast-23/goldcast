@@ -20,13 +20,31 @@ from markupsafe import Markup
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import live
-from db import DB_PATH, retrain, sar_gram
-from models import MAX_HORIZON, GoldForecaster, add_trading_days
+from db import DB_PATH, DEMO_USERS, retrain, sar_gram
+from models import MAX_HORIZON, MODEL_INFO, GoldForecaster, add_trading_days
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("GOLDCAST_SECRET", os.urandom(24))
 
 DISCLAIMER = "لأغراض تعليمية وليست نصيحة استثمارية"
+
+# فريق العمل: حساباتهم تُنشأ تلقائياً عند تشغيل الخادم
+# قائد الفريق بصلاحية مدير، وبقية الأعضاء بصلاحية مستخدم
+# كلمة المرور من متغير البيئة TEAM_PASSWORD حتى لا تُكتب داخل الكود
+TEAM_NAME = "البقاء للأقوى"
+# مدراء النظام: قائد الفريق والدكتور المشرف (كلمة المرور من ADMIN_PASSWORD)
+DOCTOR_ACCOUNTS = [
+    ("عبدالعزيز فهد أحمد", "abdulaziz@goldcast.sa"),
+    ("د. عبدالله معيض الغامدي", "doctor@goldcast.sa"),
+    ("مدير النظام", "admin@goldcast.sa"),
+]
+TEAM = [
+    ("عبدالعزيز فهد أحمد", "abdulaziz@goldcast.sa", "قائد الفريق", "admin"),
+    ("رفا ناصر الحارثي", "rafa@goldcast.sa", "", "user"),
+    ("ولاء حسن المالكي", "walaa@goldcast.sa", "", "user"),
+    ("فجر فهد أحمد", "fajr@goldcast.sa", "", "user"),
+    ("ليلى سعيد المالكي", "layla@goldcast.sa", "", "user"),
+]
 MONTHS_AR = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
              "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]
 
@@ -101,7 +119,8 @@ def admin_required(view):
 
 @app.context_processor
 def inject_globals():
-    return {"disclaimer": DISCLAIMER, "me_name": session.get("full_name"), "me_role": session.get("role")}
+    return {"disclaimer": DISCLAIMER, "me_name": session.get("full_name"), "me_role": session.get("role"),
+            "team": TEAM, "team_name": TEAM_NAME, "registration_open": registration_open()}
 
 
 # ---------- رسم بياني SVG (بدون مكتبات خارجية) ----------
@@ -162,8 +181,16 @@ def login():
     return render_template("login.html")
 
 
+def registration_open():
+    """التسجيل مفتوح للجميع افتراضياً. لإقفاله: متغير البيئة REGISTRATION=closed في Render."""
+    return os.environ.get("REGISTRATION", "open").lower() != "closed"
+
+
 @app.route("/register", methods=["GET", "POST"])
 def register():
+    if not registration_open():
+        flash("التسجيل مغلق حالياً.", "error")
+        return redirect(url_for("login"))
     if request.method == "POST":
         name = request.form.get("full_name", "").strip()
         email = request.form.get("email", "").strip().lower()
@@ -317,11 +344,59 @@ def history():
 _backfilled = {"done": False}
 
 
+def setup_accounts(con):
+    """حسابات الدكتور وفريق العمل.
+
+    - المدراء (قائد الفريق والدكتور وحساب مدير النظام): كلمة المرور من ADMIN_PASSWORD.
+    - بقية فريق العمل: كلمة المرور من TEAM_PASSWORD (صلاحية مستخدم).
+    - الحسابات التجريبية القديمة تُقفل بكلمة مرور عشوائية لا يعرفها أحد.
+    - الحسابات التي يسجّلها الناس بأنفسهم لا تتأثر.
+    - تُطبَّق عند كل تشغيل، لأن ملفات الخادم تعود لنسختها الأصلية بعد كل نشر.
+    """
+    def upsert(name, email, pw, role):
+        h = generate_password_hash(pw)
+        con.execute("INSERT OR IGNORE INTO users (full_name, email, password_hash, role) VALUES (?,?,?,?)",
+                    (name, email, h, role))
+        con.execute("UPDATE users SET full_name=?, password_hash=?, role=? WHERE email=?", (name, h, role, email))
+
+    keep = set()
+    admin_pw = os.environ.get("ADMIN_PASSWORD")
+    if admin_pw:
+        for name, email in DOCTOR_ACCOUNTS:
+            upsert(name, email, admin_pw, "admin")
+            keep.add(email)
+    team_pw = os.environ.get("TEAM_PASSWORD")
+    if team_pw:
+        for name, email, _, role in TEAM:
+            if role == "user":          # قائد الفريق حسابه مع المدراء (ADMIN_PASSWORD)
+                upsert(name, email, team_pw, role)
+                keep.add(email)
+    # الحسابات التجريبية القديمة (كلمات مرورها معروفة في الكود) تُقفل
+    demo = {email for _, email, *_ in DEMO_USERS}
+    for (email,) in con.execute("SELECT email FROM users").fetchall():
+        if email in demo and email not in keep:
+            con.execute("UPDATE users SET password_hash=? WHERE email=?",
+                        (generate_password_hash(os.urandom(24).hex()), email))
+    con.commit()
+
+
 @app.before_request
 def backfill_once():
-    """عند أول طلب بعد تشغيل الخادم: املأ أيام العمل الناقصة (إن توفر مفتاح GoldAPI)."""
+    """عند أول طلب بعد تشغيل الخادم: طبّق كلمة مرور المدير من الإعدادات، واملأ الأيام الناقصة."""
     if not _backfilled["done"]:
         _backfilled["done"] = True
+        # أسماء النماذج المعروضة (عربي + إنجليزي) من models.py
+        con = get_db()
+        for name, info in MODEL_INFO.items():
+            con.execute("INSERT OR IGNORE INTO models (model_name, display_name, algorithm, is_baseline) "
+                        "VALUES (?,?,?,?)", (name, info["display"], info["algorithm"], info["baseline"]))
+            con.execute("UPDATE models SET display_name=?, algorithm=? WHERE model_name=?",
+                        (info["display"], info["algorithm"], name))
+        con.commit()
+        # نموذج جديد بلا تقييم بعد (مثل النموذج المدموج) → احسب دقته على آخر 60 يوم تداول
+        if con.execute("SELECT COUNT(*) FROM models WHERE mape IS NULL").fetchone()[0]:
+            retrain(con)
+        setup_accounts(con)
         try:
             if live.backfill(get_db(), sar_gram):
                 _fitted.clear()

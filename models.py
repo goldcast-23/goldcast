@@ -17,11 +17,16 @@ MAX_HORIZON = 30      # أقصى أفق للتنبؤ بأيام التداول
 
 # الترتيب هنا هو ترتيب الظهور في الواجهات
 MODEL_INFO = {
-    "naive": {"display": "الخط الأساسي الساذج", "algorithm": "Naive (سعر يوم التداول القادم = آخر سعر)", "baseline": 1},
-    "moving_average": {"display": "المتوسط المتحرك", "algorithm": "Moving Average (متوسط تغير آخر 5 أيام تداول)", "baseline": 0},
-    "linear_regression": {"display": "الانحدار الخطي", "algorithm": "Linear Regression", "baseline": 0},
-    "random_forest": {"display": "الغابة العشوائية", "algorithm": "Random Forest", "baseline": 0},
+    "naive": {"display": "Naive Baseline", "algorithm": "Naive (سعر يوم التداول القادم = آخر سعر)", "baseline": 1},
+    "moving_average": {"display": "Moving Average", "algorithm": "Moving Average (متوسط تغير آخر 5 أيام تداول)", "baseline": 0},
+    "linear_regression": {"display": "Linear Regression", "algorithm": "Linear Regression", "baseline": 0},
+    "random_forest": {"display": "Random Forest", "algorithm": "Random Forest", "baseline": 0},
+    "ensemble": {"display": "Ensemble (LR + RF)",
+                 "algorithm": "Ensemble (متوسط توقعات الانحدار الخطي والغابة العشوائية)", "baseline": 0},
 }
+
+# مكوّنات النموذج المدموج: يُؤخذ متوسط نسبة التغير المتوقعة منها
+ENSEMBLE_PARTS = ("linear_regression", "random_forest")
 
 
 def pct_changes(prices):
@@ -43,6 +48,9 @@ class GoldForecaster:
         self.model = None
 
     def fit(self, prices):
+        if self.name == "ensemble":
+            self.model = [GoldForecaster(n).fit(prices) for n in ENSEMBLE_PARTS]
+            return self
         if self.name in ("linear_regression", "random_forest"):
             X, y = lag_matrix(pct_changes(prices))
             if self.name == "linear_regression":
@@ -60,6 +68,8 @@ class GoldForecaster:
             return np.zeros(len(lag_rows))
         if self.name == "moving_average":
             return lag_rows.mean(axis=1)
+        if self.name == "ensemble":
+            return np.mean([m._next_changes(lag_rows) for m in self.model], axis=0)
         return self.model.predict(lag_rows)
 
     def forecast(self, prices, horizon=1):

@@ -9,6 +9,10 @@
     <label>كلمة المرور</label><input type="password" name="password" required>
     <button class="btn full">تسجيل الدخول</button>
   </form>
-  <p class="center">ليس لديك حساب؟ <a href="{{ url_for('register') }}">إنشاء حساب جديد</a></p>
+  {% if registration_open %}<p class="center">ليس لديك حساب؟ <a href="{{ url_for('register') }}">إنشاء حساب جديد</a></p>{% endif %}
+  <div class="team">
+    <div class="team-title">فريق العمل — {{ team_name }}</div>
+    <ul>{% for name, email, title, role in team %}<li>{{ name }}{% if title %} <span class="badge">{{ title }}</span>{% endif %}</li>{% endfor %}</ul>
+  </div>
 </div>
 {% endblock %}
