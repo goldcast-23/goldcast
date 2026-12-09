@@ -20,6 +20,7 @@ from markupsafe import Markup
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import live
+from i18n import LANGS, MONTHS, _, current_lang, tr_source
 from db import DB_PATH, DEMO_USERS, retrain, sar_gram
 from models import MAX_HORIZON, MODEL_INFO, GoldForecaster, add_trading_days
 
@@ -110,7 +111,7 @@ def admin_required(view):
     @login_required
     def wrapped(*a, **kw):
         if session.get("role") != "admin":
-            flash("هذه الصفحة للمدير فقط.", "error")
+            flash(_("هذه الصفحة للمدير فقط."), "error")
             return redirect(url_for("dashboard"))
         return view(*a, **kw)
     return wrapped
@@ -118,8 +119,22 @@ def admin_required(view):
 
 @app.context_processor
 def inject_globals():
-    return {"disclaimer": DISCLAIMER, "me_name": session.get("full_name"), "me_role": session.get("role"),
-            "team": TEAM, "team_name": TEAM_NAME, "registration_open": registration_open()}
+    lang = current_lang()
+    return {"disclaimer": _(DISCLAIMER), "me_name": session.get("full_name"), "me_role": session.get("role"),
+            "team": TEAM, "team_name": TEAM_NAME, "registration_open": registration_open(),
+            "lang": lang, "dir": "rtl" if lang == "ar" else "ltr", "_": _, "tr_source": tr_source}
+
+
+# ---------- اختيار اللغة (زر صغير في زاوية الصفحة) ----------
+@app.route("/lang/<code>")
+def set_lang(code):
+    if code in LANGS:
+        session["lang"] = code
+    nxt = request.referrer or url_for("dashboard")
+    # الرجوع لنفس الصفحة فقط إن كانت من موقعنا
+    if not nxt.startswith(request.host_url):
+        nxt = url_for("dashboard")
+    return redirect(nxt)
 
 
 # ---------- رسم بياني SVG (بدون مكتبات خارجية) ----------
@@ -173,13 +188,16 @@ def login():
         pw = request.form.get("password", "")
         u = get_db().execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
         if u and check_password_hash(u["password_hash"], pw):
+            lang = session.get("lang")
             session.clear()
+            if lang:
+                session["lang"] = lang
             session.update(user_id=u["user_id"], full_name=u["full_name"], role=u["role"])
             con = get_db()
             con.execute("UPDATE users SET last_login=datetime('now', '+3 hours') WHERE user_id=?", (u["user_id"],))
             con.commit()
             return redirect(url_for("dashboard"))
-        flash("البريد الإلكتروني أو كلمة المرور غير صحيحة.", "error")
+        flash(_("البريد الإلكتروني أو كلمة المرور غير صحيحة."), "error")
     return render_template("login.html")
 
 
@@ -191,32 +209,35 @@ def registration_open():
 @app.route("/register", methods=["GET", "POST"])
 def register():
     if not registration_open():
-        flash("التسجيل مغلق حالياً.", "error")
+        flash(_("التسجيل مغلق حالياً."), "error")
         return redirect(url_for("login"))
     if request.method == "POST":
         name = request.form.get("full_name", "").strip()
         email = request.form.get("email", "").strip().lower()
         pw = request.form.get("password", "")
         if not name or "@" not in email:
-            flash("أدخل الاسم وبريداً إلكترونياً صحيحاً.", "error")
+            flash(_("أدخل الاسم وبريداً إلكترونياً صحيحاً."), "error")
         elif len(pw) < 6:
-            flash("كلمة المرور يجب أن تكون 6 أحرف على الأقل.", "error")
+            flash(_("كلمة المرور يجب أن تكون 6 أحرف على الأقل."), "error")
         else:
             con = get_db()
             try:
                 con.execute("INSERT INTO users (full_name, email, password_hash, role) VALUES (?,?,?, 'user')",
                             (name, email, generate_password_hash(pw)))
                 con.commit()
-                flash("تم إنشاء الحساب بنجاح، سجّل دخولك الآن.", "success")
+                flash(_("تم إنشاء الحساب بنجاح، سجّل دخولك الآن."), "success")
                 return redirect(url_for("login"))
             except sqlite3.IntegrityError:
-                flash("هذا البريد مسجّل مسبقاً.", "error")
+                flash(_("هذا البريد مسجّل مسبقاً."), "error")
     return render_template("register.html")
 
 
 @app.route("/logout")
 def logout():
+    lang = session.get("lang")
     session.clear()
+    if lang:
+        session["lang"] = lang
     return redirect(url_for("login"))
 
 
@@ -266,7 +287,7 @@ def forecast():
             if m is None:
                 raise ValueError
         except (KeyError, ValueError):
-            flash(f"اختر نموذجاً صحيحاً وعدد أيام تداول بين 1 و{MAX_HORIZON}.", "error")
+            flash(_("اختر نموذجاً صحيحاً وعدد أيام تداول بين 1 و{n}.", n=MAX_HORIZON), "error")
         else:
             dates, prices = price_series(con)
             fc = fitted_model(m["model_name"], dates, prices).forecast(prices, horizon)
@@ -283,7 +304,7 @@ def forecast():
                       "rows": [(t, v, sar_gram(v)) for t, v in zip(targets, fc)],
                       "chart": svg_chart(labels, actual, fcl), "naive_value": prices[-1],
                       "beats_naive": m["is_baseline"] == 0 and m["mape"] < naive["mape"]}
-            flash("تم حفظ التنبؤ في سجلك.", "success")
+            flash(_("تم حفظ التنبؤ في سجلك."), "success")
     return render_template("forecast.html", models=ranked, naive=naive, result=result, max_h=MAX_HORIZON,
                            selected=request.form.get("model_id", type=int), horizon=request.form.get("horizon", 5))
 
@@ -310,9 +331,10 @@ def data():
         "WHERE g.price_date LIKE ? ORDER BY g.price_date DESC", (prefix + "%",)).fetchall()
     vals = [r["price_usd_oz"] for r in rows]
     stats = {"min": min(vals), "max": max(vals), "avg": sum(vals) / len(vals), "n": len(vals)} if vals else None
-    period = f"{MONTHS_AR[int(month) - 1]} {year}" if month else year
+    months_names = MONTHS[current_lang()]
+    period = f"{months_names[int(month) - 1]} {year}" if month else year
     return render_template("data.html", years=years, year=year, months=months, month=month,
-                           months_ar=MONTHS_AR, rows=rows, stats=stats, period=period)
+                           months_ar=months_names, rows=rows, stats=stats, period=period)
 
 
 @app.route("/data/export.csv")
@@ -480,11 +502,11 @@ def admin():
                             "source=excluded.source, added_by=excluded.added_by",
                             (day.isoformat(), usd, sar_gram(usd), "إدخال يدوي", session["user_id"]))
                 con.commit()
-                flash(f"تم حفظ سعر {day.isoformat()}. اضغط «إعادة التدريب» لتحديث دقة النماذج.", "success")
+                flash(_("تم حفظ سعر {d}. اضغط «إعادة التدريب» لتحديث دقة النماذج.", d=day.isoformat()), "success")
             except TypeError:
-                flash("السبت والأحد ليسا أيام تداول، أدخل سعر يوم عمل.", "error")
+                flash(_("السبت والأحد ليسا أيام تداول، أدخل سعر يوم عمل."), "error")
             except (KeyError, ValueError):
-                flash("أدخل تاريخاً وسعراً موجباً صحيحاً.", "error")
+                flash(_("أدخل تاريخاً وسعراً موجباً صحيحاً."), "error")
         elif action == "import":
             f = request.files.get("csv_file")
             try:
@@ -514,15 +536,15 @@ def admin():
                                 (day.isoformat(), round(usd, 2), sar_gram(usd), "استيراد CSV", session["user_id"]))
                     n += 1
                 con.commit()
-                flash(f"تم استيراد {n} سجلاً يومياً" + (f"، وتُخطّي {skipped} صفاً (عطل أو قيم فارغة)." if skipped else "."),
+                flash(_("تم استيراد {n} سجلاً يومياً", n=n) + (_("، وتُخطّي {n} صفاً (عطل أو قيم فارغة).", n=skipped) if skipped else "."),
                       "success")
             except Exception:
                 con.rollback()
-                flash("تعذّر قراءة الملف. يجب أن يحتوي عمودي date و price_usd_oz.", "error")
+                flash(_("تعذّر قراءة الملف. يجب أن يحتوي عمودي date و price_usd_oz."), "error")
         elif action == "retrain":
             retrain(con)
             _fitted.clear()
-            flash("تمت إعادة التدريب وتحديث دقة النماذج.", "success")
+            flash(_("تمت إعادة التدريب وتحديث دقة النماذج."), "success")
         return redirect(url_for("admin"))
 
     counts = {t: con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]

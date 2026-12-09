@@ -1,18 +1,22 @@
-{% extends 'base.html' %}{% block title %}لوحة التحكم{% endblock %}
+{% extends 'base.html' %}{% block title %}{{ _('لوحة التحكم') }}{% endblock %}
 {% block content %}
-<h1>لوحة التحكم</h1>
-<p class="muted">مرحباً {{ me_name }} — آخر سعر يومي في قاعدة البيانات: {{ last_date }}</p>
+<h1>{{ _('لوحة التحكم') }}</h1>
+<p class="muted">{{ _('مرحباً {name} — آخر سعر يومي في قاعدة البيانات: {date}', name=me_name, date=last_date) }}</p>
 <div class="card live" id="live">
-  <div class="live-head"><span class="pulse"></span> السعر المباشر الآن <span class="small muted" id="live-src"></span></div>
+  <div class="live-head"><span class="pulse"></span> {{ _('السعر المباشر الآن') }} <span class="small muted" id="live-src"></span></div>
   <div class="live-row">
-    <div><div class="label">الأونصة (دولار)</div><div class="value" id="live-usd" dir="ltr">…</div></div>
-    <div><div class="label">جرام 24 (ريال)</div><div class="value" id="live-sar" dir="ltr">…</div></div>
-    <div><div class="label">التغير عن آخر إغلاق</div><div class="value" id="live-chg" dir="ltr">…</div></div>
+    <div><div class="label">{{ _('الأونصة (دولار)') }}</div><div class="value" id="live-usd" dir="ltr">…</div></div>
+    <div><div class="label">{{ _('جرام 24 (ريال)') }}</div><div class="value" id="live-sar" dir="ltr">…</div></div>
+    <div><div class="label">{{ _('التغير عن آخر إغلاق') }}</div><div class="value" id="live-chg" dir="ltr">…</div></div>
   </div>
-  <div class="small muted" id="live-time">جارٍ جلب السعر…</div>
+  <div class="small muted" id="live-time">{{ _('جارٍ جلب السعر…') }}</div>
 </div>
 <script>
 (function () {
+  var T = {src: {{ _('— المصدر: ')|tojson }}, upd: {{ _('آخر تحديث: ')|tojson }},
+           every: {{ _(' — يتحدث تلقائياً كل 30 ثانية')|tojson }},
+           fail: {{ _('تعذّر جلب السعر المباشر حالياً، ستُعاد المحاولة تلقائياً.')|tojson }},
+           locale: {{ ('ar-SA' if lang == 'ar' else 'en-US')|tojson }}};
   var fmt = function (v) { return v.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}); };
   function load() {
     fetch('{{ url_for("api_live") }}', {cache: 'no-store'}).then(function (r) { return r.json(); }).then(function (d) {
@@ -22,38 +26,38 @@
       var c = document.getElementById('live-chg');
       if (d.change_pct === null) { c.textContent = '—'; }
       else { c.textContent = (d.change_pct >= 0 ? '+' : '') + d.change_pct.toFixed(2) + '%'; c.className = 'value ' + (d.change_pct >= 0 ? 'up' : 'down'); }
-      document.getElementById('live-src').textContent = '— المصدر: ' + d.source;
-      document.getElementById('live-time').textContent = 'آخر تحديث: ' + new Date(d.fetched_at).toLocaleTimeString('ar-SA') + ' — يتحدث تلقائياً كل 30 ثانية';
+      document.getElementById('live-src').textContent = T.src + d.source;
+      document.getElementById('live-time').textContent = T.upd + new Date(d.fetched_at).toLocaleTimeString(T.locale) + T.every;
     }).catch(function () {
-      document.getElementById('live-time').textContent = 'تعذّر جلب السعر المباشر حالياً، ستُعاد المحاولة تلقائياً.';
+      document.getElementById('live-time').textContent = T.fail;
     });
   }
   load(); setInterval(load, 30000);
 })();
 </script>
 <div class="cards4">
-  <div class="card stat"><div class="label">سعر الأونصة (دولار)</div><div class="value">${{ '{:,.2f}'.format(last) }}</div><div class="small">جرام 24: {{ '{:,.2f}'.format(last_sar) }} ر.س</div></div>
-  <div class="card stat"><div class="label">التغير اليومي</div><div class="value {{ 'up' if dchange>=0 else 'down' }}"><span dir="ltr">{{ '{:+.2f}'.format(dchange) }}%</span></div><div class="small">مقارنة بيوم التداول السابق</div></div>
-  <div class="card stat"><div class="label">التغير خلال 30 يوماً</div><div class="value {{ 'up' if mchange>=0 else 'down' }}"><span dir="ltr">{{ '{:+.2f}'.format(mchange) }}%</span></div></div>
-  <div class="card stat"><div class="label">التغير خلال سنة</div><div class="value {{ 'up' if ychange>=0 else 'down' }}"><span dir="ltr">{{ '{:+.2f}'.format(ychange) }}%</span></div></div>
+  <div class="card stat"><div class="label">{{ _('سعر الأونصة (دولار)') }}</div><div class="value">${{ '{:,.2f}'.format(last) }}</div><div class="small">{{ _('جرام 24: {v} ر.س', v='{:,.2f}'.format(last_sar)) }}</div></div>
+  <div class="card stat"><div class="label">{{ _('التغير اليومي') }}</div><div class="value {{ 'up' if dchange>=0 else 'down' }}"><span dir="ltr">{{ '{:+.2f}'.format(dchange) }}%</span></div><div class="small">{{ _('مقارنة بيوم التداول السابق') }}</div></div>
+  <div class="card stat"><div class="label">{{ _('التغير خلال 30 يوماً') }}</div><div class="value {{ 'up' if mchange>=0 else 'down' }}"><span dir="ltr">{{ '{:+.2f}'.format(mchange) }}%</span></div></div>
+  <div class="card stat"><div class="label">{{ _('التغير خلال سنة') }}</div><div class="value {{ 'up' if ychange>=0 else 'down' }}"><span dir="ltr">{{ '{:+.2f}'.format(ychange) }}%</span></div></div>
 </div>
 <div class="grid2">
-  <div class="card"><h2>حركة السعر اليومية — آخر {{ chart_days }} يوم تداول</h2>{{ chart }}</div>
+  <div class="card"><h2>{{ _('حركة السعر اليومية — آخر {n} يوم تداول', n=chart_days) }}</h2>{{ chart }}</div>
   <div class="card">
-    <h2>توقع يوم التداول القادم</h2>
+    <h2>{{ _('توقع يوم التداول القادم') }}</h2>
     <div class="muted">{{ next_day }}</div>
     <div class="big">${{ '{:,.2f}'.format(best_fc) }}</div>
-    <p class="small">أدق نموذج تعلّم آلي: <b>{{ best_ml.display_name }}</b> — متوسط نسبة الخطأ {{ '%.3f'|format(best_ml.mape) }}%</p>
-    <p class="small">الخط الأساسي الساذج (السعر لا يتغير): <b>${{ '{:,.2f}'.format(naive_fc) }}</b> — خطؤه {{ '%.3f'|format(naive.mape) }}%</p>
-    {% if naive.mape <= best_ml.mape %}<p class="note">لم يتفوق أي نموذج حتى الآن على الخط الأساسي الساذج في آخر 60 يوم تداول.</p>{% endif %}
-    <a class="btn" href="{{ url_for('forecast') }}">تنبؤ مفصّل</a>
+    <p class="small">{{ _('أدق نموذج تعلّم آلي:') }} <b>{{ best_ml.display_name }}</b> — {{ _('متوسط نسبة الخطأ') }} {{ '%.3f'|format(best_ml.mape) }}%</p>
+    <p class="small">{{ _('الخط الأساسي الساذج (السعر لا يتغير):') }} <b>${{ '{:,.2f}'.format(naive_fc) }}</b> — {{ _('خطؤه') }} {{ '%.3f'|format(naive.mape) }}%</p>
+    {% if naive.mape <= best_ml.mape %}<p class="note">{{ _('لم يتفوق أي نموذج حتى الآن على الخط الأساسي الساذج في آخر 60 يوم تداول.') }}</p>{% endif %}
+    <a class="btn" href="{{ url_for('forecast') }}">{{ _('تنبؤ مفصّل') }}</a>
   </div>
 </div>
 <div class="card">
-  <h2>آخر تنبؤاتي</h2>
-  <table><tr><th>تاريخ الطلب</th><th>النموذج</th><th>اليوم المستهدف</th><th>السعر المتوقع</th></tr>
+  <h2>{{ _('آخر تنبؤاتي') }}</h2>
+  <table><tr><th>{{ _('تاريخ الطلب') }}</th><th>{{ _('النموذج') }}</th><th>{{ _('اليوم المستهدف') }}</th><th>{{ _('السعر المتوقع') }}</th></tr>
   {% for r in recent %}<tr><td>{{ r.created_at[:10] }}</td><td>{{ r.display_name }}</td><td>{{ r.target_date }}</td><td>${{ '{:,.2f}'.format(r.predicted_usd) }}</td></tr>
-  {% else %}<tr><td colspan="4" class="muted">لا توجد تنبؤات بعد.</td></tr>{% endfor %}
+  {% else %}<tr><td colspan="4" class="muted">{{ _('لا توجد تنبؤات بعد.') }}</td></tr>{% endfor %}
   </table>
 </div>
 {% include '_disclaimer.html' %}

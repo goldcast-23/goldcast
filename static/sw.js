@@ -1,6 +1,6 @@
 // Service worker بسيط: يسمح بتثبيت التطبيق على الجوال ويخزّن ملفات التنسيق والأيقونات.
 // الصفحات والأسعار والتصميم تُجلب دائماً من الخادم حتى تبقى محدثة.
-const CACHE = 'goldcast-v3';
+const CACHE = 'goldcast-v4';
 const ASSETS = ['/static/style.css', '/static/icons/icon-192.png', '/static/icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

@@ -1,42 +1,42 @@
-{% extends 'base.html' %}{% block title %}التنبؤ بالسعر{% endblock %}
+{% extends 'base.html' %}{% block title %}{{ _('التنبؤ بالسعر') }}{% endblock %}
 {% block content %}
-<h1>التنبؤ بسعر الذهب اليومي</h1>
-<p class="muted">اختر النموذج وعدد أيام التداول القادمة، وسيُحفظ التنبؤ في سجلك تلقائياً</p>
+<h1>{{ _('التنبؤ بسعر الذهب اليومي') }}</h1>
+<p class="muted">{{ _('اختر النموذج وعدد أيام التداول القادمة، وسيُحفظ التنبؤ في سجلك تلقائياً') }}</p>
 {% include '_disclaimer.html' %}
 <div class="grid2 rev">
   <div class="card">
-    <h2>إعدادات التنبؤ</h2>
+    <h2>{{ _('إعدادات التنبؤ') }}</h2>
     <form method="post">
-      <label>النموذج</label>
+      <label>{{ _('النموذج') }}</label>
       <select name="model_id">
-        {% for m in models %}<option value="{{ m.model_id }}" {{ 'selected' if selected==m.model_id }}>{{ m.display_name }} — خطأ {{ '%.3f'|format(m.mape) }}%</option>{% endfor %}
+        {% for m in models %}<option value="{{ m.model_id }}" {{ 'selected' if selected==m.model_id }}>{{ m.display_name }} — {{ _('خطأ') }} {{ '%.3f'|format(m.mape) }}%</option>{% endfor %}
       </select>
-      <label>عدد أيام التداول القادمة (1–{{ max_h }})</label>
+      <label>{{ _('عدد أيام التداول القادمة (1–{n})', n=max_h) }}</label>
       <input type="number" name="horizon" min="1" max="{{ max_h }}" value="{{ horizon }}">
-      <button class="btn full">تشغيل التنبؤ</button>
+      <button class="btn full">{{ _('تشغيل التنبؤ') }}</button>
     </form>
-    <h2 class="mt">دقة النماذج (آخر 60 يوم تداول)</h2>
-    <table><tr><th>النموذج</th><th>MAE $</th><th>MAPE</th></tr>
-    {% for m in models %}<tr class="{{ 'baseline' if m.is_baseline }}"><td>{{ m.display_name }}{% if m.is_baseline %} <span class="badge">مرجع</span>{% endif %}</td><td>{{ '%.2f'|format(m.mae) }}</td><td>{{ '%.3f'|format(m.mape) }}%</td></tr>{% endfor %}
+    <h2 class="mt">{{ _('دقة النماذج (آخر 60 يوم تداول)') }}</h2>
+    <table><tr><th>{{ _('النموذج') }}</th><th>MAE $</th><th>MAPE</th></tr>
+    {% for m in models %}<tr class="{{ 'baseline' if m.is_baseline }}"><td>{{ m.display_name }}{% if m.is_baseline %} <span class="badge">{{ _('مرجع') }}</span>{% endif %}</td><td>{{ '%.2f'|format(m.mae) }}</td><td>{{ '%.3f'|format(m.mape) }}%</td></tr>{% endfor %}
     </table>
-    <p class="small">الخط الأساسي الساذج يفترض أن سعر يوم التداول القادم = سعر اليوم. النموذج المفيد يجب أن يكون خطؤه أقل منه.</p>
-    <p class="small">أيام التداول المستهدفة تتخطى السبت والأحد فقط؛ إن صادف أحدها عطلة رسمية فلن يكون له سعر فعلي.</p>
+    <p class="small">{{ _('الخط الأساسي الساذج يفترض أن سعر يوم التداول القادم = سعر اليوم. النموذج المفيد يجب أن يكون خطؤه أقل منه.') }}</p>
+    <p class="small">{{ _('أيام التداول المستهدفة تتخطى السبت والأحد فقط؛ إن صادف أحدها عطلة رسمية فلن يكون له سعر فعلي.') }}</p>
   </div>
   <div class="card">
     {% if result %}
-      <h2>النتيجة — {{ result.model.display_name }}</h2>
-      <p class="muted">انطلاقاً من سعر {{ result.base_date }}</p>
-      <div class="legend"><span class="lg gold"></span> السعر الفعلي (آخر 60 يوم تداول) <span class="lg blue"></span> السعر المتوقع</div>
+      <h2>{{ _('النتيجة — {m}', m=result.model.display_name) }}</h2>
+      <p class="muted">{{ _('انطلاقاً من سعر {d}', d=result.base_date) }}</p>
+      <div class="legend"><span class="lg gold"></span> {{ _('السعر الفعلي (آخر 60 يوم تداول)') }} <span class="lg blue"></span> {{ _('السعر المتوقع') }}</div>
       {{ result.chart }}
-      <table><tr><th>يوم التداول</th><th>السعر المتوقع (دولار/أونصة)</th><th>جرام 24 (ريال)</th></tr>
-      {% for t, v, s in result.rows %}<tr><td>{{ t }}</td><td>${{ '{:,.2f}'.format(v) }}</td><td>{{ '{:,.2f}'.format(s) }} ر.س</td></tr>{% endfor %}
+      <table><tr><th>{{ _('يوم التداول') }}</th><th>{{ _('السعر المتوقع (دولار/أونصة)') }}</th><th>{{ _('جرام 24 (ريال)') }}</th></tr>
+      {% for t, v, s in result.rows %}<tr><td>{{ t }}</td><td>${{ '{:,.2f}'.format(v) }}</td><td>{{ '{:,.2f}'.format(s) }} {{ _('ر.س') }}</td></tr>{% endfor %}
       </table>
       {% if not result.model.is_baseline %}
-      <p class="note">للمقارنة: الخط الأساسي الساذج يتوقع ${{ '{:,.2f}'.format(result.naive_value) }} لكل الأيام.
-      {% if result.beats_naive %}هذا النموذج كان أدق منه في آخر 60 يوم تداول.{% else %}وكان الخط الساذج أدق من هذا النموذج في آخر 60 يوم تداول ({{ '%.3f'|format(naive.mape) }}% مقابل {{ '%.3f'|format(result.model.mape) }}%).{% endif %}</p>
+      <p class="note">{{ _('للمقارنة: الخط الأساسي الساذج يتوقع {v} لكل الأيام.', v='$' ~ '{:,.2f}'.format(result.naive_value)) }}
+      {% if result.beats_naive %}{{ _('هذا النموذج كان أدق منه في آخر 60 يوم تداول.') }}{% else %}{{ _('وكان الخط الساذج أدق من هذا النموذج في آخر 60 يوم تداول ({a}% مقابل {b}%).', a='%.3f'|format(naive.mape), b='%.3f'|format(result.model.mape)) }}{% endif %}</p>
       {% endif %}
     {% else %}
-      <h2>النتيجة</h2><p class="muted">اختر النموذج واضغط «تشغيل التنبؤ» لعرض النتيجة.</p>
+      <h2>{{ _('النتيجة') }}</h2><p class="muted">{{ _('اختر النموذج واضغط «تشغيل التنبؤ» لعرض النتيجة.') }}</p>
     {% endif %}
   </div>
 </div>

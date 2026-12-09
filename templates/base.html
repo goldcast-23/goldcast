@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="{{ lang }}" dir="{{ dir }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}جولد كاست{% endblock %} — GoldCast</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=4">
+<title>{% block title %}{{ _('جولد كاست') }}{% endblock %} — GoldCast</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=5">
 <link rel="manifest" href="{{ url_for('manifest') }}">
 <meta name="theme-color" content="#1f2330">
 <link rel="icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
@@ -15,22 +15,23 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 </head>
 <body>
+<a href="{{ url_for('set_lang', code='en' if lang=='ar' else 'ar') }}" class="lang-btn" title="Language / اللغة">{{ 'EN' if lang=='ar' else 'عربي' }}</a>
 {% if me_name %}
 <div class="layout">
   <aside class="sidebar">
-    <div class="brand"><span class="logo">Au</span> جولد كاست</div>
+    <div class="brand"><span class="logo">Au</span> {{ _('جولد كاست') }}</div>
     <nav>
       {% set ep = request.endpoint %}
-      <a href="{{ url_for('dashboard') }}" class="{{ 'active' if ep=='dashboard' }}">لوحة التحكم</a>
-      <a href="{{ url_for('forecast') }}" class="{{ 'active' if ep=='forecast' }}">التنبؤ بالسعر</a>
-      <a href="{{ url_for('data') }}" class="{{ 'active' if ep=='data' }}">بيانات الأسعار</a>
-      <a href="{{ url_for('history') }}" class="{{ 'active' if ep=='history' }}">سجل تنبؤاتي</a>
-      {% if me_role == 'admin' %}<a href="{{ url_for('admin') }}" class="{{ 'active' if ep=='admin' }}">لوحة الإدارة</a>{% endif %}
+      <a href="{{ url_for('dashboard') }}" class="{{ 'active' if ep=='dashboard' }}">{{ _('لوحة التحكم') }}</a>
+      <a href="{{ url_for('forecast') }}" class="{{ 'active' if ep=='forecast' }}">{{ _('التنبؤ بالسعر') }}</a>
+      <a href="{{ url_for('data') }}" class="{{ 'active' if ep=='data' }}">{{ _('بيانات الأسعار') }}</a>
+      <a href="{{ url_for('history') }}" class="{{ 'active' if ep=='history' }}">{{ _('سجل تنبؤاتي') }}</a>
+      {% if me_role == 'admin' %}<a href="{{ url_for('admin') }}" class="{{ 'active' if ep=='admin' }}">{{ _('لوحة الإدارة') }}</a>{% endif %}
     </nav>
     <div class="me">
       <div class="me-name">{{ me_name }}</div>
-      <span class="badge">{{ 'مدير' if me_role=='admin' else 'مستخدم' }}</span>
-      <a href="{{ url_for('logout') }}" class="logout">تسجيل الخروج</a>
+      <span class="badge">{{ _('مدير') if me_role=='admin' else _('مستخدم') }}</span>
+      <a href="{{ url_for('logout') }}" class="logout">{{ _('تسجيل الخروج') }}</a>
     </div>
   </aside>
   <main class="content">
