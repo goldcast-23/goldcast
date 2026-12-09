@@ -11,7 +11,7 @@
     {% for mm in months %}<option value="{{ mm }}" {{ 'selected' if mm==month }}>{{ months_ar[mm|int - 1] }}</option>{% endfor %}
   </select>
   <noscript><button class="btn small-btn">عرض</button></noscript>
-  <a class="btn small-btn" href="{{ url_for('export_csv') }}">تصدير CSV</a>
+  <a class="btn small-btn" href="{{ url_for('export_csv') }}">تصدير كل البيانات CSV</a>
 </form>
 {% if stats %}
 <div class="cards4">

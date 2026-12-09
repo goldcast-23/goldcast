@@ -32,11 +32,10 @@ DISCLAIMER = "لأغراض تعليمية وليست نصيحة استثماري
 # قائد الفريق بصلاحية مدير، وبقية الأعضاء بصلاحية مستخدم
 # كلمة المرور من متغير البيئة TEAM_PASSWORD حتى لا تُكتب داخل الكود
 TEAM_NAME = "البقاء للأقوى"
-# مدراء النظام: قائد الفريق والدكتور المشرف (كلمة المرور من ADMIN_PASSWORD)
+# مدراء النظام: قائد الفريق والدكتور المشرف فقط (كلمة المرور من ADMIN_PASSWORD)
 DOCTOR_ACCOUNTS = [
     ("عبدالعزيز فهد أحمد", "abdulaziz@goldcast.sa"),
     ("د. عبدالله معيض الغامدي", "doctor@goldcast.sa"),
-    ("مدير النظام", "admin@goldcast.sa"),
 ]
 TEAM = [
     ("عبدالعزيز فهد أحمد", "abdulaziz@goldcast.sa", "قائد الفريق", "admin"),
@@ -350,7 +349,7 @@ _backfilled = {"done": False}
 def setup_accounts(con):
     """حسابات الدكتور وفريق العمل.
 
-    - المدراء (قائد الفريق والدكتور وحساب مدير النظام): كلمة المرور من ADMIN_PASSWORD.
+    - المدراء (قائد الفريق والدكتور): كلمة المرور من ADMIN_PASSWORD.
     - بقية فريق العمل: كلمة المرور من TEAM_PASSWORD (صلاحية مستخدم).
     - الحسابات الوهمية التجريبية تُحذف مع تنبؤاتها.
     - الحسابات التي يسجّلها الناس بأنفسهم لا تتأثر.
@@ -381,12 +380,9 @@ def setup_accounts(con):
         row = con.execute("SELECT user_id FROM users WHERE email=?", (email,)).fetchone()
         if row is None:
             continue
-        if email == "admin@goldcast.sa":        # بدون ADMIN_PASSWORD يبقى الحساب مقفلاً
-            con.execute("UPDATE users SET password_hash=? WHERE user_id=?",
-                        (generate_password_hash(os.urandom(24).hex()), row[0]))
-        else:
-            con.execute("DELETE FROM predictions WHERE user_id=?", (row[0],))
-            con.execute("DELETE FROM users WHERE user_id=?", (row[0],))
+        con.execute("UPDATE gold_prices SET added_by=NULL WHERE added_by=?", (row[0],))
+        con.execute("DELETE FROM predictions WHERE user_id=?", (row[0],))
+        con.execute("DELETE FROM users WHERE user_id=?", (row[0],))
     con.commit()
 
 
@@ -494,13 +490,21 @@ def admin():
             try:
                 text = f.read().decode("utf-8-sig")
                 n = skipped = 0
-                for row in csv.DictReader(io.StringIO(text)):
+                reader = csv.DictReader(io.StringIO(text))
+                cols = set(reader.fieldnames or [])
+                if not ({"date", "price_date"} & cols) or not ({"price_usd_oz", "close_usd_per_troy_oz", "price_usd"} & cols):
+                    raise ValueError("missing columns")
+                for row in reader:
                     raw = row.get("price_usd_oz") or row.get("close_usd_per_troy_oz") or row.get("price_usd")
                     if not raw or not raw.strip():
                         skipped += 1          # يوم بلا سعر (عطلة)
                         continue
-                    day = parse_date(row.get("date") or row.get("price_date"))
-                    usd = float(raw)
+                    try:
+                        day = parse_date(row.get("date") or row.get("price_date"))
+                        usd = float(raw)
+                    except (TypeError, ValueError):
+                        skipped += 1          # سطر غير صالح (تاريخ أو رقم خاطئ) يُتجاوز بدل إيقاف الاستيراد
+                        continue
                     if day.weekday() >= 5 or usd <= 0:
                         skipped += 1          # عطلة نهاية أسبوع أو قيمة غير صالحة
                         continue
