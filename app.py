@@ -176,6 +176,9 @@ def login():
         if u and check_password_hash(u["password_hash"], pw):
             session.clear()
             session.update(user_id=u["user_id"], full_name=u["full_name"], role=u["role"])
+            con = get_db()
+            con.execute("UPDATE users SET last_login=datetime('now', '+3 hours') WHERE user_id=?", (u["user_id"],))
+            con.commit()
             return redirect(url_for("dashboard"))
         flash("البريد الإلكتروني أو كلمة المرور غير صحيحة.", "error")
     return render_template("login.html")
@@ -349,7 +352,7 @@ def setup_accounts(con):
 
     - المدراء (قائد الفريق والدكتور وحساب مدير النظام): كلمة المرور من ADMIN_PASSWORD.
     - بقية فريق العمل: كلمة المرور من TEAM_PASSWORD (صلاحية مستخدم).
-    - الحسابات التجريبية القديمة تُقفل بكلمة مرور عشوائية لا يعرفها أحد.
+    - الحسابات الوهمية التجريبية تُحذف مع تنبؤاتها.
     - الحسابات التي يسجّلها الناس بأنفسهم لا تتأثر.
     - تُطبَّق عند كل تشغيل، لأن ملفات الخادم تعود لنسختها الأصلية بعد كل نشر.
     """
@@ -371,12 +374,19 @@ def setup_accounts(con):
             if role == "user":          # قائد الفريق حسابه مع المدراء (ADMIN_PASSWORD)
                 upsert(name, email, team_pw, role)
                 keep.add(email)
-    # الحسابات التجريبية القديمة (كلمات مرورها معروفة في الكود) تُقفل
-    demo = {email for _, email, *_ in DEMO_USERS}
-    for (email,) in con.execute("SELECT email FROM users").fetchall():
-        if email in demo and email not in keep:
-            con.execute("UPDATE users SET password_hash=? WHERE email=?",
-                        (generate_password_hash(os.urandom(24).hex()), email))
+    # الحسابات الوهمية التجريبية (سارة، خالد، ...) تُحذف مع تنبؤاتها، فلا يظهر للمدير إلا الأشخاص الحقيقيون
+    for _, email, *_ in DEMO_USERS:
+        if email in keep:
+            continue
+        row = con.execute("SELECT user_id FROM users WHERE email=?", (email,)).fetchone()
+        if row is None:
+            continue
+        if email == "admin@goldcast.sa":        # بدون ADMIN_PASSWORD يبقى الحساب مقفلاً
+            con.execute("UPDATE users SET password_hash=? WHERE user_id=?",
+                        (generate_password_hash(os.urandom(24).hex()), row[0]))
+        else:
+            con.execute("DELETE FROM predictions WHERE user_id=?", (row[0],))
+            con.execute("DELETE FROM users WHERE user_id=?", (row[0],))
     con.commit()
 
 
@@ -396,6 +406,11 @@ def backfill_once():
         # نموذج جديد بلا تقييم بعد (مثل النموذج المدموج) → احسب دقته على آخر 60 يوم تداول
         if con.execute("SELECT COUNT(*) FROM models WHERE mape IS NULL").fetchone()[0]:
             retrain(con)
+        # عمود «آخر دخول» (يُضاف لقاعدة البيانات القديمة إن لم يكن موجوداً)
+        cols = [r[1] for r in con.execute("PRAGMA table_info(users)")]
+        if "last_login" not in cols:
+            con.execute("ALTER TABLE users ADD COLUMN last_login TEXT")
+            con.commit()
         setup_accounts(con)
         try:
             if live.backfill(get_db(), sar_gram):
@@ -509,7 +524,8 @@ def admin():
     counts = {t: con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
               for t in ("users", "gold_prices", "models", "predictions")}
     users = con.execute("SELECT u.*, COUNT(p.prediction_id) AS n FROM users u "
-                        "LEFT JOIN predictions p ON p.user_id=u.user_id GROUP BY u.user_id ORDER BY u.user_id").fetchall()
+                        "LEFT JOIN predictions p ON p.user_id=u.user_id GROUP BY u.user_id "
+                        "ORDER BY u.last_login IS NULL, u.last_login DESC, u.user_id").fetchall()
     return render_template("admin.html", counts=counts, models=models_by_accuracy(con), users=users)
 
 

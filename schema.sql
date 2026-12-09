@@ -14,7 +14,8 @@ CREATE TABLE users (
     email          TEXT    NOT NULL UNIQUE,
     password_hash  TEXT    NOT NULL,
     role           TEXT    NOT NULL DEFAULT 'user' CHECK (role IN ('admin', 'user')),
-    created_at     TEXT    NOT NULL DEFAULT (datetime('now'))
+    created_at     TEXT    NOT NULL DEFAULT (datetime('now')),
+    last_login     TEXT
 );
 
 -- سعر يومي لكل يوم تداول (تثبيت LBMA قبل 2015، إغلاق Metals.dev من 2015) (لا توجد صفوف للسبت والأحد والعطل)
