@@ -9,7 +9,7 @@
     <form method="post">
       <label>{{ _('النموذج') }}</label>
       <select name="model_id">
-        {% for m in models %}<option value="{{ m.model_id }}" {{ 'selected' if selected==m.model_id }}>{{ m.display_name }} — {{ _('خطأ') }} {{ '%.3f'|format(m.mape) }}%</option>{% endfor %}
+        {% for m in models %}<option value="{{ m.model_id }}" {{ 'selected' if selected==m.model_id }}>{{ m.display_name }} — {{ _('خطأ') }} &lrm;{{ '%.3f'|format(m.mape) }}%&lrm;</option>{% endfor %}
       </select>
       <label>{{ _('عدد أيام التداول القادمة (1–{n})', n=max_h) }}</label>
       <input type="number" name="horizon" min="1" max="{{ max_h }}" value="{{ horizon }}">
